@@ -127,22 +127,41 @@ pipeline {
             }
         }
         stage('ZAP DAST Scan') {
-            steps {
-                sh '''
-                    mkdir -p zap-reports
-                    kubectl port-forward -n $NAMESPACE \
-                      svc/villa-service 8000:80 \
-                      --address 127.0.0.1 >/tmp/villa-port-forward.log 2>&1 &
-                    PF_PID=$!
-                    sleep 10
-                    docker run --rm --user root --network host \
-                      -v "$WORKSPACE/zap-reports:/zap/wrk/:rw" \
-                      ghcr.io/zaproxy/zaproxy:stable \
-                      zap-baseline.py -t http://127.0.0.1:8000/ \
-                      -J zap-report.json \
-                      -r zap-report.html -I || true
-                    kill $PF_PID 2>/dev/null || true
-                '''
+    steps {
+        sh '''
+            set +e
+            mkdir -p zap-reports
+
+            kubectl port-forward -n villa svc/villa-service 8000:80 --address 127.0.0.1 > zap-port-forward.log 2>&1 &
+            PF_PID=$!
+
+            READY=0
+            for i in $(seq 1 30); do
+                if curl -fsS http://127.0.0.1:8000/ -o /dev/null; then
+                    READY=1
+                    break
+                fi
+                sleep 2
+            done
+
+            if [ "$READY" -ne 1 ]; then
+                echo "Port-forward failed to become ready:"
+                cat zap-port-forward.log
+                kill $PF_PID 2>/dev/null
+                exit 1
+            fi
+
+            docker run --rm --user root --network host \
+                -v "$WORKSPACE/zap-reports:/zap/wrk/:rw" \
+                ghcr.io/zaproxy/zaproxy:stable \
+                zap-baseline.py \
+                -t http://127.0.0.1:8000/ \
+                -J zap-report.json \
+                -r zap-report.html \
+                -I || true
+
+            kill $PF_PID 2>/dev/null
+             '''
             }
         }
     }
