@@ -89,7 +89,7 @@ pipeline {
                     sh '''
                         git config user.name "Jenkins"
                         git config user.email "jenkins@example.com"
-                        python3 -c "from pathlib import Path; p=Path('k8s/deployment.yaml'); s=p.read_text(); s=s.replace('$IMAGE_URI:latest', '$IMAGE_URI:build-$BUILD_NUMBER'); p.write_text(s)"
+                        python3 -c "import os,re; from pathlib import Path; p=Path('k8s/deployment.yaml'); s=p.read_text(); s,n=re.subn(r'(^\s*image:\s*)'+re.escape(os.environ['IMAGE_URI'])+r':\S+', r'\g<1>'+os.environ['IMAGE_URI']+':build-'+os.environ['BUILD_NUMBER'], s, flags=re.M); assert n==1, f'Expected one image line, found {n}'; p.write_text(s)"
                         git add k8s/deployment.yaml
                         git commit -m "Deploy Villa build-$BUILD_NUMBER" || true
                         git pull --rebase origin main
