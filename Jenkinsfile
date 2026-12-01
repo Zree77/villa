@@ -87,29 +87,23 @@ pipeline {
                     passwordVariable: 'GIT_TOKEN'
                 )]) {
                     sh '''
+                        set -eu
                         git config user.name "Jenkins"
                         git config user.email "jenkins@example.com"
-                        python3 -c "import os; from pathlib import Path; p=Path('k8s/deployment.yaml'); lines=p.read_text().splitlines(); matches=[i for i,line in enumerate(lines) if line.strip().startswith('image:')]; assert len(matches)==1, 'Expected one image line'; i=matches[0]; indent=lines[i][:len(lines[i])-len(lines[i].lstrip())]; lines[i]=indent+'image: '+os.environ['IMAGE_URI']+':build-'+os.environ['BUILD_NUMBER']; p.write_text(chr(10).join(lines)+chr(10))
+                        python3 -c 'import os; from pathlib import Path; p=Path("k8s/deployment.yaml"); lines=p.read_text().splitlines(); matches=[i for i,line in enumerate(lines) if line.strip().startswith("image:")]; assert len(matches)==1, "Expected one image line"; i=matches[0]; indent=lines[i][:len(lines[i])-len(lines[i].lstrip())]; lines[i]=indent+"image: "+os.environ["IMAGE_URI"]+":build-"+os.environ["BUILD_NUMBER"]; p.write_text("\\n".join(lines)+"\\n")'
                         git add k8s/deployment.yaml
                         git commit -m "Deploy Villa build-$BUILD_NUMBER" || true
-                        git pull --rebase origin main
-                        cat > /tmp/git-askpass-villa.sh <<'EOF'
-#!/bin/sh
-case "$1" in
-  *Username*) echo "$GIT_USER" ;;
-  *Password*) echo "$GIT_TOKEN" ;;
-esac
-EOF
-                        chmod +x /tmp/git-askpass-villa.sh
-                        export GIT_ASKPASS=/tmp/git-askpass-villa.sh
+                        printf '%s\\n' '#!/bin/sh' 'case "$1" in' '  *Username*) echo "$GIT_USER" ;;' '  *Password*) echo "$GIT_TOKEN" ;;' 'esac' > /tmp/villa-askpass.sh
+                        chmod +x /tmp/villa-askpass.sh
+                        export GIT_ASKPASS=/tmp/villa-askpass.sh
                         export GIT_TERMINAL_PROMPT=0
+                        git pull --rebase origin main
                         git push origin HEAD:main
-                        rm -f /tmp/git-askpass-villa.sh
+                        rm -f /tmp/villa-askpass.sh
                     '''
                 }
             }
-        }
-        stage('Configure EKS and Argo CD') {
+        }        stage('Configure EKS and Argo CD') {
             steps {
                 sh '''
                     aws eks update-kubeconfig \
