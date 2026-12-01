@@ -103,7 +103,9 @@ pipeline {
                     '''
                 }
             }
-        }        stage('Configure EKS and Argo CD') {
+        }
+
+        stage('Configure EKS and Argo CD') {
             steps {
                 sh '''
                     aws eks update-kubeconfig \
@@ -157,3 +159,4 @@ pipeline {
         }
     }
 }
+
