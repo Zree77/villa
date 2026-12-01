@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: villa
+  namespace: villa
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: villa
+  template:
+    metadata:
+      labels:
+        app: villa
+    spec:
+      containers:
+        - name: villa
+          image: 658469473117.dkr.ecr.ap-south-1.amazonaws.com/villa:latest
+          ports:
+            - containerPort: 8000
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              mkdir -p /data/media
+              if [ ! -f /data/db.sqlite3 ] && [ -f /app/db.sqlite3 ]; then
+                cp /app/db.sqlite3 /data/db.sqlite3
+              fi
+              python manage.py migrate --noinput
+              gunicorn villaproject.wsgi:application --bind 0.0.0.0:8000
+          env:
+            - name: DJANGO_SETTINGS_MODULE
+              value: villaproject.deploy_settings
+          volumeMounts:
+            - name: villa-data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+      volumes:
+        - name: villa-data
+          persistentVolumeClaim:
+            claimName: villa-data-pvc
