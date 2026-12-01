@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: villa
-          image: 658469473117.dkr.ecr.ap-south-1.amazonaws.com/villa:build-6
+          image: 658469473117.dkr.ecr.ap-south-1.amazonaws.com/villa:build-7
           ports:
             - containerPort: 8000
           command: ["/bin/sh", "-c"]
